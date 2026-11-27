@@ -1,0 +1,9 @@
+from typing import Protocol
+
+
+class VectorStore(Protocol):
+    def add_documents(self, documents: list[dict[str, str]]) -> None: ...
+
+    def replace_documents(self, documents: list[dict[str, str]]) -> None: ...
+
+    def search(self, query: str, limit: int = 5) -> list[dict[str, str]]: ...
