@@ -6,13 +6,12 @@ citations, severity, and proposed actions require compliance-officer review.
 
 ## Demo workflow
 
-The backend supports PDF upload, clause extraction, Azure OpenAI structured obligation
-extraction, Chroma-backed handbook/control retrieval, gap and severity analysis, draft
-actions, officer review, an append-only audit log, and dashboard queries. The local demo
-uses deterministic hashed-token embeddings for retrieval (no model download); configure an
-approved embedding provider before relying on semantic similarity in production. Set Azure
-OpenAI values in `backend/.env` to analyze uploaded PDFs. If AI credentials are not available, run the
-offline seed for an end-to-end walkthrough:
+The backend supports PDF upload, clause extraction, structured obligation extraction with
+Gemini, OpenAI, or Azure OpenAI, Chroma-backed handbook/control retrieval, gap and severity
+analysis, draft actions, officer review, an append-only audit log, and dashboard queries.
+The local demo uses deterministic hashed-token embeddings for retrieval (no model download);
+configure an approved embedding provider before relying on semantic similarity in production.
+If LLM credentials are not available, run the offline seed for an end-to-end walkthrough:
 
 ```powershell
 cd backend
@@ -21,8 +20,17 @@ python -m scripts.seed_demo
 
 The seed creates three **simulated training scenarios** (not genuine RBI, SEBI, or IRDAI
 instruments), a mock control workbook, and pending findings. This avoids presenting
-fabricated legal notices as real circulars. Real uploaded documents are analyzed only when
-an Azure OpenAI deployment is configured. All outputs are drafts requiring officer review.
+fabricated legal notices as real circulars. Real uploaded documents are analyzed only when an LLM provider is configured. All outputs
+are drafts requiring officer review.
+
+## Configure the LLM
+
+Copy `backend/.env.example` to `backend/.env`. For Gemini, set `LLM_PROVIDER=gemini` and
+provide `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to `gemini-2.5-flash`. To use the standard
+OpenAI API, set `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, and `OPENAI_MODEL`. For Azure OpenAI,
+set `LLM_PROVIDER=azure_openai` and provide `AZURE_OPENAI_ENDPOINT`,
+`AZURE_OPENAI_API_KEY`, and `AZURE_OPENAI_DEPLOYMENT`. Keep API keys in `backend/.env`;
+never commit or share that file.
 
 ## Run the backend (Windows PowerShell)
 

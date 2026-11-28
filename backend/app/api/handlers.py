@@ -5,6 +5,7 @@ from app.core.exceptions import (
     DomainError,
     InvalidTransitionError,
     LLMConfigurationError,
+    LLMServiceError,
     ResourceNotFoundError,
 )
 
@@ -25,3 +26,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(LLMConfigurationError)
     async def llm_config_handler(_: Request, error: LLMConfigurationError) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": str(error)})
+
+    @app.exception_handler(LLMServiceError)
+    async def llm_service_handler(_: Request, error: LLMServiceError) -> JSONResponse:
+        return JSONResponse(status_code=error.status_code, content={"detail": str(error)})

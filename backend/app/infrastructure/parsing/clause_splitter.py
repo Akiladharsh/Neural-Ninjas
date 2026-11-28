@@ -2,7 +2,10 @@ import re
 
 
 class ClauseSplitter:
-    _clause_pattern = re.compile(r"(?m)^\s*((?:\d+(?:\.\d+)*|[a-zA-Z]|\([a-zA-Z0-9]+\))[\).]?)\s+")
+    _clause_pattern = re.compile(
+        r"(?m)^\s*((?:\d+(?:\.\d+)*(?:\([a-zA-Z0-9]+\))*"
+        r"|\([a-zA-Z0-9]+\)|[a-zA-Z])[\).]?)\s+"
+    )
 
     def split(self, pages: list[dict[str, str | int]]) -> list[dict[str, str | int]]:
         clauses: list[dict[str, str | int]] = []

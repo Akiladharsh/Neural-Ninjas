@@ -3,6 +3,7 @@ frontend/dist/
 backend/.venv/
 backend/.env
 backend/*.db
+/compliance.db
 backend/.pytest_cache/
 backend/.mypy_cache/
 backend/.ruff_cache/

@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from typing import TypeVar
 from uuid import uuid4
@@ -5,6 +6,7 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from app.core.constants import MAX_LLM_RETRIES
+from app.core.exceptions import LLMServiceError
 from app.domain.models.obligation import Citation, Obligation
 from app.domain.ports.llm import LLMClient
 
@@ -15,7 +17,7 @@ class ExtractedObligation(BaseModel):
     summary: str
     action_required: str
     responsible_party: str = "Unspecified"
-    deadline: str | None = None
+    deadline: date | None = None
     clause_reference: str
     confidence: float = Field(ge=0, le=1)
 
@@ -42,13 +44,11 @@ class ObligationExtractorAgent:
             + "\nClauses (JSON):\n"
             + ExtractionInput(clauses=clauses).model_dump_json()
         )
-        response = self._generate(prompt)
         clauses_by_reference = {str(item["clause_reference"]): item for item in clauses}
+        response = self._generate(prompt, set(clauses_by_reference))
         obligations: list[Obligation] = []
         for item in response.obligations:
             clause = clauses_by_reference.get(item.clause_reference)
-            if clause is None:
-                raise ValueError(f"Model cited unknown clause {item.clause_reference!r}.")
             obligations.append(
                 Obligation(
                     id=str(uuid4()),
@@ -68,7 +68,9 @@ class ObligationExtractorAgent:
             )
         return obligations
 
-    def _generate(self, prompt: str) -> ExtractionResponse:
+    def _generate(
+        self, prompt: str, valid_clause_references: set[str]
+    ) -> ExtractionResponse:
         last_error: Exception | None = None
         retry_prompt = prompt
         for _ in range(MAX_LLM_RETRIES + 1):
@@ -76,12 +78,29 @@ class ObligationExtractorAgent:
                 result = self._llm_client.generate_structured(
                     prompt=retry_prompt, response_schema=ExtractionResponse
                 )
-                return ExtractionResponse.model_validate(result.model_dump())
+                response = ExtractionResponse.model_validate(result.model_dump())
+                unknown_references = sorted(
+                    {
+                        item.clause_reference
+                        for item in response.obligations
+                        if item.clause_reference not in valid_clause_references
+                    }
+                )
+                if unknown_references:
+                    allowed_references = ", ".join(sorted(valid_clause_references))
+                    raise ValueError(
+                        f"Unknown clause references: {', '.join(unknown_references)}. "
+                        f"Use only exact references from the supplied clauses: "
+                        f"{allowed_references}."
+                    )
+                return response
             except (ValueError, TypeError) as error:
                 last_error = error
                 retry_prompt = f"{prompt}\nPrevious output failed validation: {error}"
-        raise ValueError(
-            "Obligation extraction failed schema validation after retries."
+        raise LLMServiceError(
+            "The language model returned output that did not match the required schema "
+            "or source clauses after retries.",
+            status_code=502,
         ) from last_error
 
 
