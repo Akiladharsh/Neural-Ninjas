@@ -26,7 +26,9 @@ def test_openai_client_sends_authenticated_request_and_validates_response(
     monkeypatch.setattr(
         openai_client,
         "get_settings",
-        lambda: SimpleNamespace(openai_api_key="test-key", openai_model="test-model"),
+        lambda: SimpleNamespace(
+            openai_api_key="", openai_model="test-model", llm_api_key="test-key"
+        ),
     )
     request: dict[str, object] = {}
 
@@ -54,7 +56,7 @@ def test_openai_client_reports_missing_configuration(
     monkeypatch.setattr(
         openai_client,
         "get_settings",
-        lambda: SimpleNamespace(openai_api_key="", openai_model=""),
+        lambda: SimpleNamespace(openai_api_key="", openai_model="", llm_api_key=""),
     )
 
     with pytest.raises(LLMConfigurationError, match="OpenAI is not configured"):

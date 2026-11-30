@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getFindings, reviewFinding } from "../../api/endpoints";
-import { CitationDrawer } from "../../components/CitationDrawer";
 import { ConfidenceBar } from "../../components/ConfidenceBar";
 import { DiffView } from "../../components/DiffView";
 import { SeverityBadge } from "../../components/SeverityBadge";
@@ -34,11 +33,24 @@ export function ReviewPage() {
         {findings.data?.map((finding) => (
           <Card key={finding.id}>
             <div className="review-card-heading"><div><div className="eyebrow">FINDING · {finding.id.slice(0, 8)}</div><h2>{finding.obligation.summary}</h2></div><SeverityBadge severity={finding.severity} /></div>
-            <p className="gap-copy">{finding.gap_summary}</p>
-            <div className="review-grid"><div><span className="stat-label">Responsible owner</span><strong>{finding.owner}</strong></div><div><span className="stat-label">Mapped coverage</span><strong>{finding.matched_policy ? `Policy ${finding.matched_policy}` : "No policy identified"} · {finding.matched_control ?? "No control identified"}</strong></div></div>
-            <ConfidenceBar value={finding.confidence} />
-            <CitationDrawer citation={finding.obligation.citation} />
-            <DiffView original={finding.original_policy_text} proposed={finding.proposed_policy_text} />
+            <div className="review-workspace">
+              <section className="review-panel">
+                <h3>Regulatory source</h3>
+                <div className="stat-label">{finding.obligation.citation.document_name} · Page {finding.obligation.citation.page_number ?? "—"} · Clause {finding.obligation.citation.clause_reference}</div>
+                <blockquote><p>{finding.obligation.citation.source_text}</p></blockquote>
+              </section>
+              <section className="review-panel">
+                <h3>AI finding</h3>
+                <p className="gap-copy">{finding.gap_summary}</p>
+                <div className="review-grid"><div><span className="stat-label">Owner</span><strong>{finding.owner}</strong></div><div><span className="stat-label">Coverage</span><strong>{finding.matched_policy ? `Policy ${finding.matched_policy}` : "No policy"} · {finding.matched_control ?? "No control"}</strong></div></div>
+                <ConfidenceBar value={finding.confidence} />
+              </section>
+              <section className="review-panel">
+                <h3>Proposed fix</h3>
+                <DiffView original={finding.original_policy_text} proposed={finding.proposed_policy_text} className="review-diff" />
+                {finding.owner_task && <p className="gap-copy"><strong>Draft owner task:</strong> {finding.owner_task}</p>}
+              </section>
+            </div>
             <label className="edit-label">Edit proposed action (optional before saving an edit)
               <textarea value={edits[finding.id] ?? finding.proposed_policy_text ?? ""} onChange={(event) => setEdits({ ...edits, [finding.id]: event.target.value })} />
             </label>

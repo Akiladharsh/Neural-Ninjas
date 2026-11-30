@@ -14,6 +14,7 @@ from app.infrastructure.persistence.repositories import (
     SqlFindingRepository,
     SqlObligationRepository,
 )
+from app.services.text import truncate_at_word_boundary
 
 APP_DIR = Path(__file__).parents[1] / "app"
 UPLOAD_DIR = Path("./app/data/circulars")
@@ -34,7 +35,7 @@ class DemoLLMClient:
             text = str(clause["text"])
             if any(verb in text.casefold() for verb in action_verbs):
                 obligation = {
-                    "summary": text[:180],
+                    "summary": truncate_at_word_boundary(text, 180),
                     "action_required": text,
                     "responsible_party": "Compliance Operations",
                     "deadline": None,

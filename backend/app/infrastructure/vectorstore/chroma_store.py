@@ -1,7 +1,7 @@
 import hashlib
 import re
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import chromadb
 
@@ -10,6 +10,32 @@ from app.domain.ports.vector_store import VectorStore
 
 
 class ChromaVectorStore(VectorStore):
+    _generic_terms: ClassVar[set[str]] = {
+        "a",
+        "an",
+        "and",
+        "are",
+        "by",
+        "entity",
+        "for",
+        "in",
+        "is",
+        "it",
+        "make",
+        "may",
+        "must",
+        "of",
+        "on",
+        "or",
+        "regulated",
+        "review",
+        "shall",
+        "should",
+        "the",
+        "to",
+        "with",
+    }
+
     def __init__(self, path: Path) -> None:
         client = cast(Any, chromadb).PersistentClient(path=str(path))
         self._collection = client.get_or_create_collection(
@@ -57,7 +83,10 @@ class ChromaVectorStore(VectorStore):
     @staticmethod
     def _embed(text: str) -> list[float]:
         vector = [0.0] * VECTOR_EMBEDDING_DIMENSIONS
-        for token in re.findall(r"[a-z0-9]{2,}", text.casefold()):
+        tokens = (
+            set(re.findall(r"[a-z0-9]{2,}", text.casefold())) - ChromaVectorStore._generic_terms
+        )
+        for token in tokens:
             index = int.from_bytes(hashlib.sha256(token.encode("utf-8")).digest()[:4], "big")
             vector[index % VECTOR_EMBEDDING_DIMENSIONS] += 1.0
         magnitude = sum(value * value for value in vector) ** 0.5

@@ -10,10 +10,11 @@ from app.core.exceptions import LLMConfigurationError
 class AzureOpenAIClient:
     def generate_structured(self, *, prompt: str, response_schema: type[BaseModel]) -> BaseModel:
         settings = get_settings()
+        api_key = settings.azure_openai_api_key or settings.llm_api_key
         if not all(
             (
                 settings.azure_openai_endpoint,
-                settings.azure_openai_api_key,
+                api_key,
                 settings.azure_openai_deployment,
             )
         ):
@@ -27,7 +28,7 @@ class AzureOpenAIClient:
         )
         response = httpx.post(
             url,
-            headers={"api-key": settings.azure_openai_api_key},
+            headers={"api-key": api_key},
             json={
                 "messages": [
                     {

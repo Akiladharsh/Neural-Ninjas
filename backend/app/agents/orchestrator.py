@@ -40,8 +40,12 @@ class RegulatoryPipeline:
         self._drafter = ActionDrafterAgent()
         self._upload_dir = Path(get_settings().upload_dir)
 
-    def run(self) -> dict[str, int]:
+    def run(self, document_id: str | None = None) -> dict[str, int]:
         documents = self._documents.list()
+        if document_id is not None:
+            documents = [document for document in documents if document.id == document_id]
+            if not documents:
+                raise ResourceNotFoundError(f"Regulatory document {document_id!r} was not found.")
         existing_ids = {item.source_document_id for item in self._obligations.list()}
         processed_documents = 0
         created_findings = 0
@@ -72,7 +76,8 @@ class RegulatoryPipeline:
                     gap_summary=str(analysis["gap_summary"]),
                     severity=analysis["severity"],
                     original_policy_text=draft["original_policy_text"],
-                    proposed_policy_text=draft["proposed_policy_text"] + "\n\n" + draft["task"],
+                    proposed_policy_text=draft["proposed_policy_text"],
+                    owner_task=draft["task"],
                     owner=obligation.responsible_party,
                     confidence=float(confidence),
                 )

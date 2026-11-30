@@ -1,24 +1,41 @@
 import { useQuery } from "@tanstack/react-query";
-import { getFindings } from "../../api/endpoints";
+import { getObligations } from "../../api/endpoints";
 import { CitationDrawer } from "../../components/CitationDrawer";
-import { ConfidenceBar } from "../../components/ConfidenceBar";
-import { SeverityBadge } from "../../components/SeverityBadge";
 import { Card } from "../../components/ui/Card";
 
 export function ObligationsPage() {
-  const query = useQuery({ queryKey: ["findings"], queryFn: () => getFindings() });
+  const query = useQuery({ queryKey: ["obligations"], queryFn: getObligations });
+
   return (
     <div className="page">
-      <div className="page-heading"><div><div className="eyebrow">REGULATORY REGISTER</div><h1>Findings & obligations</h1><p>Trace every identified gap back to its source clause.</p></div></div>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">EXTRACTED REQUIREMENTS</div>
+          <h1>Obligations</h1>
+          <p>Every extracted requirement links to its originating clause and page.</p>
+        </div>
+      </div>
       {query.isError && <div className="notice error">{query.error.message}</div>}
       <div className="finding-list page-list">
-        {query.data?.map((item) => <Card key={item.id}>
-          <div className="review-card-heading"><div><div className="eyebrow">{item.status.replace("_", " ")} · OWNER {item.owner}</div><h2>{item.obligation.summary}</h2></div><SeverityBadge severity={item.severity} /></div>
-          <p className="gap-copy">{item.gap_summary}</p><ConfidenceBar value={item.confidence} /><CitationDrawer citation={item.obligation.citation} />
-        </Card>)}
-        {!query.data?.length && !query.isLoading && <Card><div className="empty-state">No obligations yet. Upload a PDF or seed the demo.</div></Card>}
+        {query.data?.map((obligation) => (
+          <Card key={obligation.id}>
+            <div className="review-card-heading">
+              <div>
+                <div className="eyebrow">{obligation.responsible_party}</div>
+                <h2>{obligation.summary}</h2>
+              </div>
+              {obligation.deadline && (
+                <span className="badge badge-neutral">Due {obligation.deadline}</span>
+              )}
+            </div>
+            <p className="gap-copy">{obligation.action_required}</p>
+            <CitationDrawer citation={obligation.citation} />
+          </Card>
+        ))}
+        {!query.data?.length && !query.isLoading && (
+          <Card><div className="empty-state">No extracted obligations yet.</div></Card>
+        )}
       </div>
     </div>
   );
 }
-

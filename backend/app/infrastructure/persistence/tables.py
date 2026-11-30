@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from sqlmodel import Field, SQLModel
 
-from app.domain.enums import FindingStatus, Severity
+from app.domain.enums import BankApplicability, FindingStatus, Severity
 
 
 class DocumentTable(SQLModel, table=True):
@@ -10,6 +10,7 @@ class DocumentTable(SQLModel, table=True):
     filename: str
     content_hash: str
     uploaded_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    bank_applicability: BankApplicability = BankApplicability.ALL
 
 
 class ObligationTable(SQLModel, table=True):
@@ -49,3 +50,12 @@ class AuditEventTable(SQLModel, table=True):
     before_payload: str | None = None
     after_payload: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    previous_hash: str
+    event_hash: str
+
+
+class PublishedPolicyTable(SQLModel, table=True):
+    finding_id: str = Field(primary_key=True)
+    policy_section_id: str | None = None
+    clause_text: str
+    published_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

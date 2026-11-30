@@ -14,6 +14,7 @@ class Finding(BaseModel):
     gap_summary: str
     severity: Severity
     proposed_policy_text: str | None = None
+    owner_task: str | None = None
     original_policy_text: str | None = None
     owner: str
     confidence: float = Field(ge=0, le=1)

@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from pathlib import Path
 
@@ -90,6 +91,31 @@ class RetryDeadlineFakeLLM:
         )
 
 
+class BatchFakeLLM:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def generate_structured(self, *, prompt: str, response_schema: type[BaseModel]) -> BaseModel:
+        self.calls += 1
+        clauses_json = prompt.split("Clauses (JSON):\n", maxsplit=1)[1]
+        first_clause = json.loads(clauses_json)["clauses"][0]
+        reference = str(first_clause["clause_reference"])
+        return response_schema.model_validate(
+            {
+                "obligations": [
+                    {
+                        "summary": f"Follow requirement {reference}.",
+                        "action_required": f"Follow requirement {reference}.",
+                        "responsible_party": "Operations",
+                        "deadline": None,
+                        "clause_reference": reference,
+                        "confidence": 0.9,
+                    }
+                ]
+            }
+        )
+
+
 def test_extractor_attaches_exact_source_clause(tmp_path: Path) -> None:
     prompt = tmp_path / "prompt.md"
     prompt.write_text("extract", encoding="utf-8")
@@ -104,6 +130,37 @@ def test_extractor_attaches_exact_source_clause(tmp_path: Path) -> None:
 
     assert obligations[0].citation.source_text == clause_text
     assert obligations[0].citation.page_number == 3
+
+
+def test_extractor_batches_large_documents_and_keeps_citations(
+    tmp_path: Path,
+) -> None:
+    prompt = tmp_path / "prompt.md"
+    prompt.write_text("extract", encoding="utf-8")
+    llm = BatchFakeLLM()
+    extractor = ObligationExtractorAgent(llm, prompt)
+    clauses = [
+        {
+            "clause_reference": f"clause-{index}",
+            "page_number": index + 1,
+            "text": f"Requirement text {index}.",
+        }
+        for index in range(41)
+    ]
+
+    obligations = extractor.extract("document-1", "large.pdf", clauses)
+
+    assert llm.calls == 3
+    assert [item.citation.clause_reference for item in obligations] == [
+        "clause-0",
+        "clause-20",
+        "clause-40",
+    ]
+    assert [item.citation.source_text for item in obligations] == [
+        "Requirement text 0.",
+        "Requirement text 20.",
+        "Requirement text 40.",
+    ]
 
 
 def test_extractor_retries_unknown_reference_and_uses_valid_clause(

@@ -1,10 +1,10 @@
 import re
+from collections import Counter
 
 
 class ClauseSplitter:
     _clause_pattern = re.compile(
-        r"(?m)^\s*((?:\d+(?:\.\d+)*(?:\([a-zA-Z0-9]+\))*"
-        r"|\([a-zA-Z0-9]+\)|[a-zA-Z])[\).]?)\s+"
+        r"(?m)^\s*((?:\d+(?:\.\d+)*(?:\([a-zA-Z0-9]+\))*" r"|\([a-zA-Z0-9]+\)|[a-zA-Z])[\).]?)\s+"
     )
 
     def split(self, pages: list[dict[str, str | int]]) -> list[dict[str, str | int]]:
@@ -34,4 +34,16 @@ class ClauseSplitter:
                             "text": clause_text,
                         }
                     )
+        reference_counts = Counter(str(clause["clause_reference"]) for clause in clauses)
+        page_label_counts: Counter[str] = Counter()
+        for clause in clauses:
+            reference = str(clause["clause_reference"])
+            if reference_counts[reference] > 1:
+                page_number = int(clause["page_number"])
+                page_label = f"Page {page_number}"
+                page_label_counts[page_label] += 1
+                occurrence = page_label_counts[page_label]
+                clause["clause_reference"] = (
+                    page_label if occurrence == 1 else f"{page_label} ({occurrence})"
+                )
         return clauses

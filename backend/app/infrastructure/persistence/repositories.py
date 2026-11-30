@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.domain.enums import FindingStatus
-from app.domain.models.audit import AuditEvent
+from app.domain.models.audit import GENESIS_HASH, AuditEvent, compute_audit_hash
 from app.domain.models.document import RegulatoryDocument
 from app.domain.models.finding import Finding
 from app.domain.models.obligation import Obligation
@@ -16,6 +17,7 @@ from app.infrastructure.persistence.tables import (
     DocumentTable,
     FindingTable,
     ObligationTable,
+    PublishedPolicyTable,
 )
 
 
@@ -28,6 +30,7 @@ class SqlDocumentRepository:
                     filename=document.filename,
                     content_hash=document.content_hash,
                     uploaded_at=document.uploaded_at,
+                    bank_applicability=document.bank_applicability,
                 )
             )
             session.commit()
@@ -42,6 +45,7 @@ class SqlDocumentRepository:
                     filename=row.filename,
                     content_hash=row.content_hash,
                     uploaded_at=row.uploaded_at,
+                    bank_applicability=row.bank_applicability,
                 )
                 for row in rows
             ]
@@ -130,6 +134,28 @@ class SqlFindingRepository:
 class SqlAuditRepository:
     def append(self, event: AuditEvent) -> None:
         with Session(engine) as session:
+            rows = list(
+                session.exec(
+                    select(AuditEventTable).order_by(
+                        col(AuditEventTable.created_at), col(AuditEventTable.id)
+                    )
+                ).all()
+            )
+            if rows:
+                latest = rows[-1]
+                event.previous_hash = latest.event_hash
+                latest_created_at = latest.created_at
+                if latest_created_at.tzinfo is None:
+                    latest_created_at = latest_created_at.replace(tzinfo=UTC)
+                else:
+                    latest_created_at = latest_created_at.astimezone(UTC)
+                event.created_at = event.created_at.astimezone(UTC)
+                if event.created_at <= latest_created_at:
+                    event.created_at = latest_created_at + timedelta(microseconds=1)
+            else:
+                event.previous_hash = GENESIS_HASH
+                event.created_at = event.created_at.astimezone(UTC)
+            event.event_hash = compute_audit_hash(event)
             session.add(
                 AuditEventTable(
                     id=event.id,
@@ -142,6 +168,8 @@ class SqlAuditRepository:
                     ),
                     after_payload=json.dumps(event.after_payload) if event.after_payload else None,
                     created_at=event.created_at,
+                    previous_hash=event.previous_hash,
+                    event_hash=event.event_hash,
                 )
             )
             session.commit()
@@ -152,7 +180,7 @@ class SqlAuditRepository:
             if entity_id:
                 statement = statement.where(AuditEventTable.entity_id == entity_id)
             rows = list(session.exec(statement).all())
-            rows.sort(key=lambda row: row.created_at, reverse=True)
+            rows.sort(key=lambda row: (row.created_at, row.id), reverse=True)
             return [
                 AuditEvent(
                     id=row.id,
@@ -163,6 +191,47 @@ class SqlAuditRepository:
                     before_payload=json.loads(row.before_payload) if row.before_payload else None,
                     after_payload=json.loads(row.after_payload) if row.after_payload else None,
                     created_at=row.created_at,
+                    previous_hash=row.previous_hash,
+                    event_hash=row.event_hash,
                 )
+                for row in rows
+            ]
+
+
+class SqlPublishedPolicyRepository:
+    def publish(self, finding: Finding) -> None:
+        if not finding.proposed_policy_text:
+            raise ValueError("An approved finding must contain a policy clause.")
+        with Session(engine) as session:
+            row = session.get(PublishedPolicyTable, finding.id)
+            if row is None:
+                row = PublishedPolicyTable(
+                    finding_id=finding.id,
+                    policy_section_id=finding.matched_policy,
+                    clause_text=finding.proposed_policy_text,
+                )
+            else:
+                row.policy_section_id = finding.matched_policy
+                row.clause_text = finding.proposed_policy_text
+                row.published_at = datetime.now(UTC)
+            session.add(row)
+            session.commit()
+
+    def withdraw(self, finding_id: str) -> None:
+        with Session(engine) as session:
+            row = session.get(PublishedPolicyTable, finding_id)
+            if row is not None:
+                session.delete(row)
+                session.commit()
+
+    def list_approved(self) -> list[dict[str, str]]:
+        with Session(engine) as session:
+            rows = session.exec(select(PublishedPolicyTable)).all()
+            return [
+                {
+                    "finding_id": row.finding_id,
+                    "policy_section_id": row.policy_section_id or "Unmapped",
+                    "clause_text": row.clause_text,
+                }
                 for row in rows
             ]

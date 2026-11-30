@@ -1,6 +1,6 @@
 from uuid import uuid4
 
-from app.domain.models.audit import AuditEvent
+from app.domain.models.audit import GENESIS_HASH, AuditEvent, compute_audit_hash
 from app.domain.ports.repositories import AuditRepository
 
 
@@ -32,3 +32,23 @@ class AuditService:
 
     def list(self, entity_id: str | None = None) -> list[AuditEvent]:
         return self._repository.list(entity_id)
+
+    def verify(self) -> dict[str, object]:
+        events = sorted(
+            self._repository.list(),
+            key=lambda event: (event.created_at, event.id),
+        )
+        previous_hash = GENESIS_HASH
+        first_invalid_event_id: str | None = None
+        for event in events:
+            expected_hash = compute_audit_hash(event)
+            if first_invalid_event_id is None and (
+                event.previous_hash != previous_hash or event.event_hash != expected_hash
+            ):
+                first_invalid_event_id = event.id
+            previous_hash = event.event_hash
+        return {
+            "valid": first_invalid_event_id is None,
+            "events_checked": len(events),
+            "first_invalid_event_id": first_invalid_event_id,
+        }

@@ -1,15 +1,22 @@
-import { NavLink } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { NavLink, Outlet } from "react-router";
 import { ShieldCheck } from "lucide-react";
-import { AppRoutes } from "../routes";
+import { getHealth } from "../api/endpoints";
 
 const navigation = [
   { to: "/", label: "Dashboard" },
-  { to: "/obligations", label: "Findings" },
+  { to: "/circulars", label: "Circulars" },
+  { to: "/obligations", label: "Obligations" },
+  { to: "/findings", label: "Findings" },
   { to: "/review", label: "Officer review" },
-  { to: "/audit", label: "Audit trail" }
+  { to: "/audit", label: "Audit trail" },
+  { to: "/qa", label: "Q&A" },
+  { to: "/pii", label: "PII scan" }
 ];
 
-export default function App() {
+export function AppLayout() {
+  const health = useQuery({ queryKey: ["health"], queryFn: getHealth });
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -19,7 +26,12 @@ export default function App() {
         </NavLink>
         <nav>{navigation.map((item) => <NavLink key={item.to} to={item.to} end={item.to === "/"}>{item.label}</NavLink>)}</nav>
       </header>
-      <AppRoutes />
+      {health.data?.mode === "offline" && (
+        <div className="notice offline-banner" role="status">
+          OFFLINE mode — extraction is heuristic, not AI-generated. Verify all obligations and citations.
+        </div>
+      )}
+      <Outlet />
       <footer>Human-reviewed by design · AI analysis is not legal advice</footer>
     </div>
   );

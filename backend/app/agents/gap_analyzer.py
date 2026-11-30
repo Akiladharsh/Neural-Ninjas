@@ -16,7 +16,7 @@ class GapAnalyzerAgent:
             citation_verified,
         )
         gap_summary = str(mapping["gap_summary"])
-        severity = determine_severity(gap_summary, obligation.deadline is not None)
+        severity = determine_severity(gap_summary, obligation.deadline)
         return {
             "gap_summary": gap_summary,
             "severity": severity,
